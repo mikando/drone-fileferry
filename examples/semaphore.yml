@@ -1,0 +1,77 @@
+version: v1.0
+name: Client preview
+agent:
+  machine:
+    type: e1-standard-2
+    os_image: ubuntu2404
+
+blocks:
+  - name: Deliver the web app
+    run:
+      when: "tag =~ '^preview-[0-9]+'"
+    task:
+      secrets:
+        - name: fileferry
+      jobs:
+        - name: Build, share and verify
+          commands:
+            # This example generates its own sources. No checkout or package install required.
+            - |
+              python3 - <<'PY'
+              import hashlib, zipfile
+              js = b"""const search = document.querySelector('input');
+              search.oninput = () => {
+                for (const item of document.querySelectorAll('li')) {
+                  item.hidden = !item.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+                }
+              };"""
+              asset = 'search.' + hashlib.sha256(js).hexdigest()[:12] + '.js'
+              page = f"""<!doctype html><html lang="en"><meta charset="utf-8">
+              <meta name="viewport" content="width=device-width,initial-scale=1">
+              <title>Studio Sessions</title>
+              <style>body{{font:18px system-ui;color:#122947;max-width:36rem;margin:10vh auto;padding:1rem}}
+              input,li{{padding:.8rem;font:inherit}}ul{{list-style:none;padding:0}}li{{border-bottom:1px solid #cad8ed}}</style>
+              <h1>Studio Sessions</h1><label>Find a talk <input type="search"></label>
+              <ul><li>10:00 Design systems</li><li>11:30 Accessible forms</li><li>14:00 Offline maps</li></ul>
+              <script src="{asset}"></script></html>"""
+              with zipfile.ZipFile('preview.zip', 'w', zipfile.ZIP_DEFLATED) as package:
+                  package.writestr('index.html', page)
+                  package.writestr(asset, js)
+              with zipfile.ZipFile('preview.zip') as package:
+                  if package.testzip() or asset not in package.read('index.html').decode():
+                      raise SystemExit('Invalid bundle')
+                  print('Built preview.zip:', ', '.join(package.namelist()))
+              PY
+            - |
+              (
+                set -eu
+                test -s preview.zip
+                link_dir=$(mktemp -d)
+                cid=''
+                trap 'if [ -n "$cid" ]; then docker rm -f "$cid" >/dev/null; fi; rm -f "$link_dir/url"; rmdir "$link_dir"' EXIT
+                cid=$(docker create -w /tmp -e PLUGIN_TOKEN \
+                  -e PLUGIN_FILE=preview.zip -e PLUGIN_KEEP_FOR_DAYS=30 \
+                  -e PLUGIN_DIRECT_DOWNLOAD=true -e PLUGIN_OUTPUT_FILE=url \
+                  drakan05/drone-fileferry:1.0.0@sha256:c14206a388ddfbfc1ae17b63f165fde0197df8093571629400dccaa74a1a692e)
+                docker cp preview.zip "$cid:/tmp/preview.zip"
+                docker start -a "$cid"
+                docker cp "$cid:/tmp/url" "$link_dir/url"
+                python3 - "$link_dir/url" <<'PY'
+              import hashlib, pathlib, sys, urllib.request
+              def digest(stream):
+                  result = hashlib.sha256()
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                      result.update(chunk)
+                  return result.hexdigest()
+              try:
+                  url = pathlib.Path(sys.argv[1]).read_text().strip()
+                  with open('preview.zip', 'rb') as local, urllib.request.urlopen(url, timeout=60) as remote:
+                      expected = digest(local)
+                      if expected != digest(remote):
+                          raise SystemExit('Downloaded ZIP differs from the build')
+                  print('Verified preview.zip:', pathlib.Path('preview.zip').stat().st_size, 'bytes')
+                  print('SHA-256:', expected)
+              except Exception:
+                  raise SystemExit('Verification failed. Check Shared files before retrying.') from None
+              PY
+              )

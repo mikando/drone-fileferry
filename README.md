@@ -1,4 +1,4 @@
-# FileFerry for Drone, Woodpecker and Harness CI
+# FileFerry for Drone, Woodpecker, Harness CI and Semaphore CI
 
 Share a release archive, installer or report with someone outside your CI project. The plugin uploads one file to [FileFerry](https://fileferry.tinysmartapps.com/), checks its SHA-256 digest and creates an expiring download link.
 
@@ -43,6 +43,19 @@ Add a Plugin step after packaging in the same CI stage. Replace `account.dockerh
         keep_for_days: "30"
         direct_download: "false"
 ```
+
+## Semaphore CI
+
+[Download the Semaphore pipeline](examples/semaphore.yml) to build a searchable conference schedule, share `preview.zip` for 30 days and compare the downloaded ZIP with the local build. The example targets an Ubuntu 24.04 VM with Python 3 and Docker. The plugin runs as a Docker container pinned by digest.
+
+1. In your Semaphore project, create a secret called `fileferry` containing the environment variable `PLUGIN_TOKEN`. Copy its value from **Settings → Upload token** in FileFerry. Restrict this secret to trusted releases.
+2. Save the example as `.semaphore/semaphore.yml` in a demo repository, or merge the block into an existing pipeline. Enable tag builds and protect the `preview-*` tag namespace.
+3. Push a tag like `preview-1` on a trusted commit. The block runs only for tags starting with `preview-` followed by a digit. The sample builds its own files without checking out the repository.
+4. Wait for `Verified preview.zip` and the SHA-256 digest. Copy the link from **Shared files** in the same FileFerry account. Anyone with the link can download the ZIP. Share it privately.
+
+For an existing app, replace the first command with `checkout`, your production build and a command to package its output as `preview.zip`. Include only files intended for delivery. The second command copies only the ZIP into the container. It passes `PLUGIN_TOKEN` by name, enables direct download for the verification step and removes the temporary URL file and container on exit. Uploads and verification downloads consume credits. If verification fails, check **Shared files** before retrying.
+
+Tested with [Semaphore Agent](https://github.com/semaphoreci/agent#agent-run-path) 2.8.0 in local single-job mode. The [pipeline](https://docs.semaphore.io/reference/pipeline-yaml) also passed the Semaphore editor schema. Cloud scheduling, tag events and secret injection require a configured Semaphore project.
 
 ## Settings
 
