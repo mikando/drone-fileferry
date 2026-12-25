@@ -1,4 +1,4 @@
-# FileFerry for Drone and Harness CI
+# FileFerry for Drone, Woodpecker and Harness CI
 
 Share a release archive, installer or report with someone outside your CI project. The plugin uploads one file to [FileFerry](https://fileferry.tinysmartapps.com/), checks its SHA-256 digest and creates an expiring download link.
 
@@ -20,6 +20,10 @@ Share a release archive, installer or report with someone outside your CI projec
 ```
 
 The [complete Drone example](examples/.drone.yml) creates a small archive and shares it on a Git tag. To get the link, open **Shared files** in FileFerry with the account that supplied the token. Each successful upload uses credits.
+
+## Woodpecker CI
+
+Save the upload token as a repository secret named `fileferry_token` for trusted tag builds. Copy [the example workflow](examples/.woodpecker.yaml) to `.woodpecker.yaml` in your repository. A Git tag triggers a one-day release preview. See [Woodpecker settings and output](docs.md) for password protection and passing the link to another step.
 
 ## Harness CI
 

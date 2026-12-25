@@ -1,0 +1,19 @@
+when:
+  - event: tag
+
+steps:
+  - name: package
+    image: docker.io/library/alpine:3.22
+    commands:
+      - mkdir -p dist
+      - echo 'Woodpecker release preview' > dist/README.txt
+      - tar -czf dist/preview.tar.gz -C dist README.txt
+
+  - name: share
+    image: docker.io/drakan05/drone-fileferry:1.0.0
+    settings:
+      token:
+        from_secret: fileferry_token
+      file: dist/preview.tar.gz
+      keep_for_days: 1
+      direct_download: false
