@@ -1,0 +1,24 @@
+kind: pipeline
+type: docker
+name: share-release
+
+steps:
+  - name: package
+    image: alpine:3.22
+    commands:
+      - mkdir -p dist
+      - echo 'Example release' > dist/README.txt
+      - tar -czf dist/release.tar.gz -C dist README.txt
+
+  - name: share
+    image: drakan05/drone-fileferry:1.0.0
+    settings:
+      token:
+        from_secret: fileferry_token
+      file: dist/release.tar.gz
+      keep_for_days: 30
+      direct_download: false
+
+trigger:
+  event:
+    - tag

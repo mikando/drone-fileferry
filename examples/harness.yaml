@@ -1,0 +1,12 @@
+- step:
+    type: Plugin
+    name: Share release
+    identifier: share_release
+    spec:
+      connectorRef: account.dockerhub
+      image: drakan05/drone-fileferry:1.0.0
+      settings:
+        token: <+secrets.getValue("fileferry_token")>
+        file: dist/release.tar.gz
+        keep_for_days: "30"
+        direct_download: "false"

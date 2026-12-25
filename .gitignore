@@ -1,0 +1,7 @@
+.env
+.env.*
+*.secret
+*.secrets
+fileferry-url.txt
+node_modules/
+dist/
